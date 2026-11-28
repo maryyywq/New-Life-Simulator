@@ -42,11 +42,3 @@ tests/      vitest tests for the simulation
 scripts/    balance runner
 public/     sprites and animations from the original project
 ```
-
----
-
-## На русском
-
-**New Life Simulator** — веб-ремастер учебного проекта Life-simulator: симуляция экосистемы прямо в браузере. Механика повторяет оригинал. Все найденные в нём ошибки исправлены, их список с описанием исправлений лежит в [AUDIT.md](AUDIT.md). Новое: голод, бегство и охота, зерно мира, рисование местности, график численности, сохранение, английский и русский интерфейс.
-
-Играть: https://maryyywq.github.io/New-Life-Simulator/
