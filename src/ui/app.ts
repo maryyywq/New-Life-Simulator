@@ -7,11 +7,11 @@ import {
 import { World, type WorldSnapshot } from '../core/world';
 import { PopulationChart } from './chart';
 import {
-  animalName, applyI18n, cellName, deathName, getLang, mapName, onLangChange, plantName, setLang, t,
+  animalName, applyI18n, cellName, deathName, getLang, intentName, mapName, onLangChange, plantName, setLang, t,
   weatherName, type Lang,
 } from './i18n';
 import { Renderer, type Highlight } from './renderer';
-import { TERRAIN_SPRITE, WEATHER_SPRITE, loadSprites, spriteUrl } from './sprites';
+import { TERRAIN_SPRITE, WEATHER_SPRITE, iconUrl, loadSprites, spriteUrl } from './sprites';
 
 type Tab = 'inspect' | 'animals' | 'plants' | 'terrain' | 'erase';
 type Tool =
@@ -86,8 +86,21 @@ export class App {
     document.documentElement.lang = getLang();
     onLangChange(() => this.refreshLanguage());
     this.refreshLanguage();
-    void loadSprites().then(() => this.world && this.renderer.layout(this.world));
+    void loadSprites().then(() => {
+      this.renderPalette();
+      this.setTabIcons();
+      if (this.world) this.renderer.layout(this.world);
+    });
     requestAnimationFrame((now) => this.frame(now));
+  }
+
+  /** Swaps the tab icons for cropped sprites once they have loaded. */
+  private setTabIcons(): void {
+    const icons: Partial<Record<Tab, string>> = { animals: 'Rabbit', plants: 'Strawberry' };
+    for (const [tab, name] of Object.entries(icons)) {
+      const img = this.simEl.querySelector<HTMLImageElement>(`[data-tab="${tab}"] img`);
+      if (img) img.src = iconUrl(name);
+    }
   }
 
   // =====================================================================
@@ -139,6 +152,11 @@ export class App {
             <input type="checkbox" name="hunger" ${last.hunger === false ? '' : 'checked'}>
             <span class="toggle-ui" aria-hidden="true"></span>
             <span><b data-i18n="menu.hunger"></b><small data-i18n="menu.hungerHint"></small></span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" name="migration" ${last.migration === false ? '' : 'checked'}>
+            <span class="toggle-ui" aria-hidden="true"></span>
+            <span><b data-i18n="menu.migration"></b><small data-i18n="menu.migrationHint"></small></span>
           </label>
           <p class="form-error" role="alert" hidden></p>
           <div class="menu-actions">
@@ -283,7 +301,8 @@ export class App {
     const seed = seedInput.value.trim() || randomSeedText();
     const mapType = (form.querySelector<HTMLInputElement>('input[name="map"]:checked')?.value ?? 'forest') as MapType;
     const hunger = (form.elements.namedItem('hunger') as HTMLInputElement).checked;
-    return { width, height, weatherInterval, seed, mapType, hunger };
+    const migration = (form.elements.namedItem('migration') as HTMLInputElement).checked;
+    return { width, height, weatherInterval, seed, mapType, hunger, migration };
   }
 
   private async loadFile(input: HTMLInputElement): Promise<void> {
@@ -443,6 +462,9 @@ export class App {
     if (!this.world) return;
     this.world.step();
     this.lastStepAt = performance.now();
+    if (this.world.arrivedThisTick.length) {
+      this.toast(t('toast.arrived', { list: this.world.arrivedThisTick.map(animalName).join(', ') }));
+    }
     this.refreshPanels();
   }
 
@@ -489,16 +511,16 @@ export class App {
     const tool = this.tool;
     let items: Array<{ key: string; label: string; img: string; active: boolean }> = [];
     if (tool.kind === 'animal') {
-      items = ANIMAL_ORDER.map((id) => ({ key: id, label: animalName(id), img: ANIMAL_SPRITE[id], active: tool.id === id }));
+      items = ANIMAL_ORDER.map((id) => ({ key: id, label: animalName(id), img: iconUrl(ANIMAL_SPRITE[id]), active: tool.id === id }));
     } else if (tool.kind === 'plant') {
-      items = PLANT_ORDER.map((id) => ({ key: id, label: plantName(id), img: PLANT_SPRITE[id], active: tool.id === id }));
+      items = PLANT_ORDER.map((id) => ({ key: id, label: plantName(id), img: iconUrl(PLANT_SPRITE[id]), active: tool.id === id }));
     } else if (tool.kind === 'terrain') {
-      items = TERRAINS.map((c) => ({ key: c, label: cellName(c), img: TERRAIN_SPRITE[c], active: tool.cell === c }));
+      items = TERRAINS.map((c) => ({ key: c, label: cellName(c), img: spriteUrl(TERRAIN_SPRITE[c]), active: tool.cell === c }));
     }
     pal.hidden = items.length === 0;
     pal.innerHTML = items.map((it) => `
       <button type="button" class="swatch-btn" data-key="${it.key}" aria-pressed="${it.active}" title="${esc(it.label)}">
-        <img src="${spriteUrl(it.img)}" alt=""><span>${esc(it.label)}</span>
+        <img src="${it.img}" alt=""><span>${esc(it.label)}</span>
       </button>`).join('');
     pal.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -620,6 +642,7 @@ export class App {
     const total = deaths.reduce((s, [, n]) => s + n, 0);
     this.simEl.querySelector('.stats-summary')!.innerHTML = `
       <div class="kv"><span>${t('stats.births')}</span><b>${w.stats.births}</b></div>
+      ${w.stats.arrivals ? `<div class="kv"><span>${t('stats.arrivals')}</span><b>${w.stats.arrivals}</b></div>` : ''}
       <div class="kv"><span>${t('stats.deaths')}</span><b>${total}</b></div>
       ${deaths.length ? `<p class="causes">${deaths.sort((a, b) => b[1] - a[1]).map(([c, n]) => `${deathName(c)} — ${n}`).join(' · ')}</p>` : ''}`;
   }
@@ -656,7 +679,10 @@ export class App {
     if (a) {
       const s = ANIMALS[a.species];
       const ev = w.eventOf(a);
-      const badges: string[] = [s.diet === 'carnivore' ? t('info.carnivore') : t('info.herbivore')];
+      const badges: string[] = [s.omnivore ? t('info.omnivore') : s.diet === 'carnivore' ? t('info.carnivore') : t('info.herbivore')];
+      if (s.pack) badges.push(t('info.pack'));
+      if (w.isHidden(a)) badges.push(t('info.hidden'));
+      else if (w.isGuarded(a)) badges.push(t('info.guarded'));
       if (a.injury > 0) badges.push(t('info.injured'));
       if (a.poison) badges.push(t('info.poisoned'));
       if (ev) badges.push(t(ev.kind === 'battle' ? 'info.battle' : 'info.mating'));
@@ -665,12 +691,13 @@ export class App {
       const age = (a.ageTicks / YEAR_TICKS).toFixed(1);
       html += `
         <div class="entity">
-          <img class="entity-img" src="${spriteUrl(ANIMAL_SPRITE[a.species])}" alt="">
+          <img class="entity-img" src="${iconUrl(ANIMAL_SPRITE[a.species])}" alt="">
           <div>
             <h3>${animalName(a.species)} <span class="sex" title="${t(a.sex === 'male' ? 'info.male' : 'info.female')}">${a.sex === 'male' ? '♂' : '♀'}</span></h3>
             <p class="badges">${badges.map((b) => `<span class="badge">${b}</span>`).join('')}</p>
           </div>
         </div>
+        <div class="kv"><span>${t('info.doing')}</span><b>${ev ? t(ev.kind === 'battle' ? 'info.battle' : 'info.mating') : intentName(a.intent)}</b></div>
         ${meter(t('info.health'), a.health)}
         ${w.config.hunger && !s.secret ? meter(t('info.satiety'), a.satiety) : ''}
         <div class="kv"><span>${t('info.age')}</span><b>${s.secret ? t('info.ageValueInf', { age }) : t('info.ageValue', { age, max: s.maxAge })}</b></div>
@@ -686,7 +713,7 @@ export class App {
       else badges.push(t('info.edible'));
       html += `
         <div class="entity">
-          <img class="entity-img" src="${spriteUrl(PLANT_SPRITE[p.species])}" alt="">
+          <img class="entity-img" src="${iconUrl(PLANT_SPRITE[p.species])}" alt="">
           <div>
             <h3>${plantName(p.species)}</h3>
             <p class="badges">${badges.map((b) => `<span class="badge">${b}</span>`).join('')}</p>

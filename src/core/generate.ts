@@ -12,6 +12,7 @@ export function createWorld(config: WorldConfig): World {
     case 'desert': fillDesert(world); break;
     case 'empty': break;
   }
+  world.natives = (Object.keys(world.countBySpecies()) as AnimalId[]).sort();
   world.recordHistory();
   return world;
 }

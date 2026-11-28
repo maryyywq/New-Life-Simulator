@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "balance": "vite-node scripts/balance.ts"
+    "balance": "vite-node scripts/balance.ts",
+    "trace": "vite-node scripts/trace.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

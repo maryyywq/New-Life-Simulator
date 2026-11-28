@@ -51,7 +51,7 @@ describe('fixes for bugs from the original', () => {
           w.step();
           const died = Object.values(w.stats.deaths).reduce((s, n) => s + n, 0);
           // Every animal is either on the map or accounted for as a death
-          expect(w.animals.size).toBe(start + w.stats.births - died);
+          expect(w.animals.size).toBe(start + w.stats.births + (w.stats.arrivals ?? 0) - died);
           if (t % 10 === 0) checkInvariants(w);
         }
         checkInvariants(w);
@@ -186,6 +186,90 @@ describe('fixes for bugs from the original', () => {
   });
 });
 
+describe('natural behaviour', () => {
+  it('grazing leaves a bush alive to regrow', () => {
+    const w = emptyWorld({ hunger: true });
+    const r = w.createAnimal('rabbit', 3, 3, { ...adult(2), satiety: 10 })!;
+    const bush = w.createPlant('strawberry', 3, 3)!;
+    for (let i = 0; i < 10; i++) { r.satiety = 10; w.step(); }
+    expect(w.plants.has(bush.id)).toBe(true);
+    expect(bush.health).toBeGreaterThan(0);
+  });
+
+  it('a starving animal does not heal in the sun', () => {
+    const w = emptyWorld({ hunger: true }, 'sunny');
+    const r = w.createAnimal('rabbit', 3, 3, { health: 50, satiety: 0 })!;
+    w.step();
+    expect(r.health).toBeLessThan(50);
+  });
+
+  it('a rabbit in a bush is invisible to a predator two cells away', () => {
+    const w = emptyWorld({ width: 9, height: 3, hunger: true });
+    w.createPlant('strawberry', 6, 1);
+    const rabbit = w.createAnimal('rabbit', 6, 1, adult(2))!;
+    const fox = w.createAnimal('fox', 2, 1, { ...adult(3), satiety: 30 })!;
+    expect(w.isHidden(rabbit)).toBe(true);
+    w.step();
+    // The fox didn't head straight for the rabbit (it may still wander that way by chance)
+    expect(fox.intent).not.toBe('hunt');
+  });
+
+  it('wolves fight better as a pack', () => {
+    const w = emptyWorld();
+    const wolf = w.createAnimal('wolf', 3, 3, adult(8))!;
+    const alone = w.battleStrength(wolf);
+    w.createAnimal('wolf', 4, 3, adult(8));
+    w.createAnimal('wolf', 2, 3, adult(8));
+    expect(w.battleStrength(wolf)).toBeGreaterThan(alone);
+  });
+
+  it('a well-fed animal sometimes rests instead of wandering', () => {
+    const w = emptyWorld({ hunger: true });
+    const m = w.createAnimal('moose', 3, 3, { ...adult(5), reproCooldown: 1000 })!;
+    let rested = false;
+    for (let i = 0; i < 30 && !rested; i++) { m.satiety = 100; w.step(); rested = m.intent === 'rest'; }
+    expect(rested).toBe(true);
+  });
+
+  it('a wandering animal keeps its course instead of jittering', () => {
+    const w = emptyWorld({ width: 40, height: 40, hunger: true });
+    const r = w.createAnimal('rabbit', 20, 20, { ...adult(2), reproCooldown: 10_000 })!;
+    let turns = 0, moves = 0, last = r.heading;
+    for (let i = 0; i < 40; i++) {
+      r.satiety = 0;
+      r.health = 100;
+      w.step();
+      if (r.x !== r.prevX || r.y !== r.prevY) { moves++; if (r.heading !== last) turns++; last = r.heading; }
+    }
+    expect(moves).toBeGreaterThan(10);
+    expect(turns / moves).toBeLessThan(0.5);
+  });
+
+  it('migration brings back a native species that died out', () => {
+    const w = createWorld({ width: 15, height: 15, mapType: 'winter', weatherInterval: 15, seed: 'mig', hunger: true, migration: true });
+    for (const a of [...w.animals.values()]) if (a.species === 'seal') w.removeAnimal(a, 'removed');
+    let back = false;
+    for (let i = 0; i < 1000 && !back; i++) { w.step(); back = (w.countBySpecies().seal ?? 0) > 0; }
+    expect(back).toBe(true);
+    expect(w.stats.arrivals).toBeGreaterThan(0);
+  });
+
+  it('no migration unless it is turned on', () => {
+    const w = createWorld({ width: 15, height: 15, mapType: 'winter', weatherInterval: 15, seed: 'mig', hunger: true });
+    for (const a of [...w.animals.values()]) if (a.species === 'seal') w.removeAnimal(a, 'removed');
+    for (let i = 0; i < 500; i++) w.step();
+    expect(w.stats.arrivals).toBe(0);
+  });
+
+  it('grazing algae uses it up', () => {
+    const w = emptyWorld({ hunger: true });
+    w.fillCell(3, 3, 'water');
+    w.createAnimal('frog', 3, 3, { ...adult(3), satiety: 10 });
+    w.step();
+    expect(w.algae[3 * w.width + 3]).toBeLessThan(100);
+  });
+});
+
 describe('world', () => {
   it('is deterministic for the same seed', () => {
     const cfg: WorldConfig = { width: 15, height: 15, mapType: 'forest', weatherInterval: 15, seed: 'same', hunger: true };
@@ -200,6 +284,17 @@ describe('world', () => {
     const copy = World.fromSnapshot(JSON.parse(JSON.stringify(w.toSnapshot())));
     for (let i = 0; i < 80; i++) { w.step(); copy.step(); }
     expect(copy.toSnapshot()).toEqual(w.toSnapshot());
+  });
+
+  it('loads saves made before heading, intent and algae existed', () => {
+    const w = createWorld({ width: 10, height: 10, mapType: 'forest', weatherInterval: 15, seed: 'old', hunger: true });
+    const snap = JSON.parse(JSON.stringify(w.toSnapshot()));
+    delete snap.algae;
+    delete snap.natives;
+    for (const a of snap.animals) { delete a.heading; delete a.intent; }
+    const copy = World.fromSnapshot(snap);
+    for (let i = 0; i < 20; i++) copy.step();
+    expect(copy.animals.size).toBeGreaterThan(0);
   });
 
   it('the yeti never dies of old age', () => {

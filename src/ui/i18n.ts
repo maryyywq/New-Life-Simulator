@@ -1,4 +1,4 @@
-import type { AnimalId, CellType, DeathCause, MapType, PlantId, Weather } from '../core/types';
+import type { AnimalId, CellType, DeathCause, Intent, MapType, PlantId, Weather } from '../core/types';
 
 export type Lang = 'en' | 'ru';
 
@@ -10,6 +10,7 @@ interface Dict {
   maps: Record<MapType, string>;
   weather: Record<Weather, string>;
   deaths: Record<DeathCause, string>;
+  intents: Record<Intent, string>;
 }
 
 const en: Dict = {
@@ -26,6 +27,8 @@ const en: Dict = {
     'menu.randomSeed': 'Random seed',
     'menu.hunger': 'Hunger',
     'menu.hungerHint': 'Animals must eat to survive. Turn off for classic rules from the original.',
+    'menu.migration': 'Migration',
+    'menu.migrationHint': 'When a native species nearly dies out, a pair may wander in from beyond the map.',
     'menu.start': 'Start',
     'menu.load': 'Load a save',
     'menu.range': 'from {min} to {max}',
@@ -77,8 +80,14 @@ const en: Dict = {
     'info.gone': 'This animal is gone.',
     'info.herbivore': 'Herbivore',
     'info.carnivore': 'Predator',
+    'info.omnivore': 'Omnivore',
+    'info.doing': 'Doing',
+    'info.hidden': 'Hiding in a bush',
+    'info.guarded': 'In a herd',
+    'info.pack': 'Pack hunter',
     'stats.title': 'Population',
     'stats.births': 'Births',
+    'stats.arrivals': 'Arrived',
     'stats.deaths': 'Deaths',
     'stats.none': 'No animals left.',
     'stats.chartLabel': 'Population per species over the last {n} ticks',
@@ -88,6 +97,7 @@ const en: Dict = {
     'toast.removed': 'Removed: {list}',
     'toast.cantPlace': '{name} can’t live here.',
     'toast.yeti': 'Something big is roaming the map…',
+    'toast.arrived': 'Newcomers from beyond the map: {list}',
     'save.badVersion': 'This save file is from an unknown version.',
     'save.corrupted': 'This save file is damaged.',
     'save.invalid': 'This is not a New Life Simulator save file.',
@@ -110,6 +120,11 @@ const en: Dict = {
     age: 'old age', hunger: 'hunger', predator: 'predators', cold: 'cold', poison: 'poison',
     plant: 'thorns', removed: 'removed by you',
   },
+  intents: {
+    wander: 'Wandering', rest: 'Resting', graze: 'Eating', hunt: 'Hunting', flee: 'Running away',
+    mate: 'Mating', seekMate: 'Looking for a partner', herd: 'Catching up with the herd', heal: 'Licking its wounds',
+    swim: 'Swimming',
+  },
 };
 
 const ru: Dict = {
@@ -126,6 +141,8 @@ const ru: Dict = {
     'menu.randomSeed': 'Случайное зерно',
     'menu.hunger': 'Голод',
     'menu.hungerHint': 'Животным нужно есть, чтобы выжить. Выключите для классических правил оригинала.',
+    'menu.migration': 'Миграция',
+    'menu.migrationHint': 'Если местный вид почти вымер, из-за края карты может прийти пара.',
     'menu.start': 'Старт',
     'menu.load': 'Загрузить сохранение',
     'menu.range': 'от {min} до {max}',
@@ -177,8 +194,14 @@ const ru: Dict = {
     'info.gone': 'Этого животного больше нет.',
     'info.herbivore': 'Травоядное',
     'info.carnivore': 'Хищник',
+    'info.omnivore': 'Всеядное',
+    'info.doing': 'Занят',
+    'info.hidden': 'Прячется в кустах',
+    'info.guarded': 'В стаде',
+    'info.pack': 'Охотится стаей',
     'stats.title': 'Численность',
     'stats.births': 'Рождений',
+    'stats.arrivals': 'Пришло',
     'stats.deaths': 'Смертей',
     'stats.none': 'Животных не осталось.',
     'stats.chartLabel': 'Численность видов за последние {n} ходов',
@@ -188,6 +211,7 @@ const ru: Dict = {
     'toast.removed': 'Убрано: {list}',
     'toast.cantPlace': '{name} не может здесь жить.',
     'toast.yeti': 'По карте бродит кто-то большой…',
+    'toast.arrived': 'Пришли из-за края карты: {list}',
     'save.badVersion': 'Сохранение из неизвестной версии.',
     'save.corrupted': 'Файл сохранения повреждён.',
     'save.invalid': 'Это не файл сохранения New Life Simulator.',
@@ -209,6 +233,11 @@ const ru: Dict = {
   deaths: {
     age: 'старость', hunger: 'голод', predator: 'хищники', cold: 'холод', poison: 'яд',
     plant: 'колючки', removed: 'убраны вами',
+  },
+  intents: {
+    wander: 'Бродит', rest: 'Отдыхает', graze: 'Ест', hunt: 'Охотится', flee: 'Убегает',
+    mate: 'Размножается', seekMate: 'Ищет пару', herd: 'Догоняет стадо', heal: 'Зализывает раны',
+    swim: 'Плавает',
   },
 };
 
@@ -254,6 +283,7 @@ export const cellName = (c: CellType) => DICTS[current].cells[c];
 export const mapName = (m: MapType) => DICTS[current].maps[m];
 export const weatherName = (w: Weather) => DICTS[current].weather[w];
 export const deathName = (d: DeathCause) => DICTS[current].deaths[d];
+export const intentName = (i: Intent) => DICTS[current].intents[i] ?? i;
 
 /** Fills every element that has `data-i18n="key"` with its translation. */
 export function applyI18n(root: ParentNode): void {
