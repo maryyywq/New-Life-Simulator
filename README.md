@@ -12,6 +12,10 @@ It is a web remaster of [Life-simulator](https://github.com/maryyywq/Life-simula
 - **Weather:** sun heals, storms hurt bushes, and snowfall freezes animals that aren't cold-resistant.
 - **Battles and mating** with the original's animations. Animals glide smoothly between cells.
 - **New: hunger.** Animals must eat to survive. Herbivores flee from predators, and hunters chase visible prey. Turn hunger off for the classic rules.
+- **New: natural behaviour.** Animals keep a course instead of jittering, rest when fed, and herd animals stick together. Wolves hunt in packs, rabbits and frogs hide in bushes, fast runners sprint, and big predators hold territories and move on when crowded. Hunters single out the young and the weak; prey ignores a predator that has just eaten.
+- **New: living food web.** Grazing leaves bushes alive to regrow, algae in water can be grazed out, bears and foxes also eat berries, chameleons and frogs catch insects. Big animals eat more and need more room, so rabbits outnumber giraffes.
+- **New: migration.** When a native species nearly dies out, a pair may wander in from beyond the map. It can be turned off in the menu.
+- **New: true-to-size sprites.** Every animal is drawn at its real relative size, grows up from a small cub, faces the way it walks, hops, breathes and casts a shadow. Swimmers sit half in the water, trees rise above their cell, and rain, snow, wind and lightning fall over the map.
 - **New: world seed.** The same seed always grows the same world.
 - **New: tools.** Paint animals, plants and terrain by dragging. Right-click erases. Inspect mode follows a single animal live.
 - **New: population chart** with a hover tooltip, plus births and deaths by cause.
@@ -28,7 +32,8 @@ npm install
 npm run dev        # dev server at http://localhost:5173
 npm test           # unit tests (one per fixed bug, plus invariants on every map)
 npm run build      # type-check and build into dist/
-npm run balance    # headless run of every map, prints populations
+npm run balance    # headless run of every map: how many species survive
+npm run trace -- forest   # one world's populations over time, deaths per species
 ```
 
 Every push to `main` is tested and deployed to GitHub Pages by `.github/workflows/deploy.yml`.

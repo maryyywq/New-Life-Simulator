@@ -12,6 +12,10 @@ export type PlantId =
   | 'birch' | 'blueberry' | 'cactus' | 'crowsEye' | 'palm' | 'spruce'
   | 'strawberry' | 'tumbleweed' | 'wolfberry';
 
+/** What an animal decided to do this tick. Shown in the Inspect panel. */
+export type Intent =
+  | 'wander' | 'rest' | 'graze' | 'hunt' | 'flee' | 'mate' | 'seekMate' | 'herd' | 'heal' | 'swim';
+
 export type DeathCause = 'age' | 'hunger' | 'predator' | 'cold' | 'poison' | 'plant' | 'removed';
 
 /** Ticks per "year". Animal and plant ages are specified in years. */
@@ -45,6 +49,9 @@ export interface Animal {
   poison: Poison | null;
   /** Id of the battle/mating event the animal is in; 0 means free. */
   busy: number;
+  /** Direction of travel (index into the 8 compass directions), -1 when standing still. */
+  heading: number;
+  intent: Intent;
 }
 
 export interface Plant {
@@ -79,4 +86,6 @@ export interface WorldConfig {
   seed: string;
   /** New mechanic: hunger. Turn it off for behaviour closer to the original. */
   hunger: boolean;
+  /** New mechanic: a native species that nearly died out may wander back in from the map edge. */
+  migration?: boolean;
 }
